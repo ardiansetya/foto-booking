@@ -7,6 +7,7 @@ import {
   WHATSAPP_BASE_URL,
   WHATSAPP_NUMBER,
 } from "@/lib/constants";
+import { EDITING_NOTES, RULES } from "@/lib/data";
 import { getPackages } from "@/lib/packages";
 
 export const metadata: Metadata = {
@@ -55,6 +56,37 @@ export default async function PricelistPage() {
             {note}
           </p>
         )}
+
+        {/* Editing & Rules */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-12">
+          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6">
+            <h2 className="font-mono text-xs uppercase tracking-widest text-amber-500 dark:text-amber-400 mb-4">
+              Editing
+            </h2>
+            <ul className="flex flex-col gap-3 text-sm text-zinc-650 dark:text-zinc-400">
+              {EDITING_NOTES.map((item) => (
+                <li key={item} className="flex gap-3 items-start">
+                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500 dark:bg-amber-400" />
+                  <span className="leading-relaxed">{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6">
+            <h2 className="font-mono text-xs uppercase tracking-widest text-amber-500 dark:text-amber-400 mb-4">
+              Rules
+            </h2>
+            <ul className="flex flex-col gap-3 text-sm text-zinc-650 dark:text-zinc-400">
+              {RULES.map((item) => (
+                <li key={item} className="flex gap-3 items-start">
+                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500 dark:bg-amber-400" />
+                  <span className="leading-relaxed">{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
 
         {/* CTA */}
         <div className="text-center">

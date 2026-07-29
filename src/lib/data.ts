@@ -177,6 +177,30 @@ export const PACKAGES: Package[] = [
 
 export const PACKAGES_NOTE = "Add wisudawan 100K per orang.";
 
+export const EDITING_NOTES: string[] = [
+  "Sesuai tone Omegraduation.",
+  "Apabila yang bocor bisa di (AI) akan dihilangi, apabila tidak bisa di (AI) tidak dihilangin.",
+  "Kolase buat upload feed IG bisa request.",
+];
+
+export const RULES: string[] = [
+  "Semua paket sudah include transport area Solo - Semarang - Jogja - Salatiga - Kudus.",
+  "Durasi foto dihitung sesuai jam booking foto.",
+  "Keterlambatan toleransi 10 menit jika di luar hari H / fotografer tidak ada jam di berikutnya.",
+  "Jika waktunya kurang bisa extra time 30 menit (175K) apabila fotografer tidak ada jam berikutnya.",
+  "Bebas pilih spot foto, jika mau pindah ke lokasi lain jam booking tetap dihitung.",
+  "Semua pembayaran akan hangus apabila ada pembatalan atau reschedule dari client.",
+  "DP 150K untuk paket selain Luxury dan Grub.",
+  "DP 250K untuk Luxury.",
+  "Pelunasan H-1 sebelum jam 21.00.",
+  "Extra time Grub 30 menit 250K.",
+  "Semua file foto akan diproses max H+1 jam 12.00.",
+  "Link foto dikirim oleh admin.",
+  "Boleh infokan kebaya / outfitmu ke admin / fotografer yang bertugas agar bisa diarahkan ke tone kami.",
+  "Bisa sesi malam yahh.",
+  "Pemilihan file yang mau diedit udah gausah ribet nulis, tinggal klik sesuai yang diinginkan.",
+];
+
 export const TESTIMONIALS: Testimonial[] = [
   {
     id: "testi-1",
