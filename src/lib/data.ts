@@ -5,6 +5,7 @@ export const PACKAGES: Package[] = [
     id: "pkg-bronze",
     name: "Omegraduation Bronze",
     slug: "omegraduation-bronze",
+    price: 350000,
     description:
       "Paket hemat untuk mengabadikan momen wisuda bersama keluarga dan sahabat.",
     people: "1 Wisudawan + Family & Friends",
@@ -23,6 +24,7 @@ export const PACKAGES: Package[] = [
     id: "pkg-silver",
     name: "Omegraduation Silver",
     slug: "omegraduation-silver",
+    price: 450000,
     description:
       "Semua keunggulan Bronze ditambah sameday edit untuk kebutuhan posting di hari yang sama.",
     people: "1 Wisudawan + Family & Friends",
@@ -42,6 +44,7 @@ export const PACKAGES: Package[] = [
     id: "pkg-couple",
     name: "Omegraduation Couple",
     slug: "omegraduation-couple",
+    price: 550000,
     description:
       "Rayakan kelulusan berdua bersama pasangan dalam satu sesi foto romantis.",
     people: "1-2 Wisudawan (Berpasangan)",
@@ -60,6 +63,7 @@ export const PACKAGES: Package[] = [
     id: "pkg-luxury-1",
     name: "Omegraduation Luxury 1",
     slug: "omegraduation-luxury-1",
+    price: 650000,
     description:
       "Sesi lebih panjang dengan 2 lokasi untuk hasil foto yang lebih variatif.",
     people: "1 Wisudawan + Family & Friends",
@@ -79,6 +83,7 @@ export const PACKAGES: Package[] = [
     id: "pkg-luxury-2",
     name: "Omegraduation Luxury 2",
     slug: "omegraduation-luxury-2",
+    price: 850000,
     description:
       "Durasi 2 jam, 2 lokasi, plus sameday edit dan penyimpanan Google Drive lebih lama.",
     people: "1 Wisudawan + Family & Friends",
@@ -99,6 +104,7 @@ export const PACKAGES: Package[] = [
     id: "pkg-luxury-3",
     name: "Omegraduation Luxury 3",
     slug: "omegraduation-luxury-3",
+    price: 950000,
     description:
       "Paket paling lengkap: 2,5 jam, 3 lokasi, 100 foto editing, dan sameday edit.",
     people: "1 Wisudawan + Family & Friends",
@@ -119,6 +125,7 @@ export const PACKAGES: Package[] = [
     id: "pkg-grub-1",
     name: "Omegraduation Grub 1",
     slug: "omegraduation-grub-1",
+    price: 650000,
     description: "Sesi foto grup untuk 2 sampai 5 wisudawan bersama-sama.",
     people: "2-5 Wisudawan",
     duration: "1 Jam Sesi Foto",
@@ -135,6 +142,7 @@ export const PACKAGES: Package[] = [
     id: "pkg-grub-2",
     name: "Omegraduation Grub 2",
     slug: "omegraduation-grub-2",
+    price: 750000,
     description: "Sesi foto grup untuk 3 sampai 7 wisudawan bersama-sama.",
     people: "3-7 Wisudawan",
     duration: "1 Jam Sesi Foto",
@@ -151,6 +159,7 @@ export const PACKAGES: Package[] = [
     id: "pkg-grub-3",
     name: "Omegraduation Grub 3",
     slug: "omegraduation-grub-3",
+    price: 800000,
     description:
       "Sesi foto grup terbesar untuk 3 sampai 9 wisudawan dengan durasi 2 jam.",
     people: "3-9 Wisudawan",

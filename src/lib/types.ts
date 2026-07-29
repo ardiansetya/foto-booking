@@ -7,6 +7,7 @@ export interface Package {
   duration: string;
   photos: string;
   includes: string[];
+  price?: number;
 }
 
 export interface Testimonial {

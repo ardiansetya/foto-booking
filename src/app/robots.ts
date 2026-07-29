@@ -6,7 +6,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/format-chat-client", "/pilih-foto", "/admin"],
+      disallow: ["/format-chat-client", "/pilih-foto", "/admin", "/pricelist"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
   };

@@ -1,8 +1,15 @@
+import { MessageCircle } from "lucide-react";
 import type { Metadata } from "next";
 import BookingSteps from "@/components/home/BookingSteps";
 import PackageCard from "@/components/packages/PackageCard";
 import ScrollReveal from "@/components/shared/ScrollReveal";
-import { FAQS, PACKAGES, PACKAGES_NOTE } from "@/lib/data";
+import {
+  PRICELIST_INQUIRY_MESSAGE,
+  WHATSAPP_BASE_URL,
+  WHATSAPP_NUMBER,
+} from "@/lib/constants";
+import { FAQS } from "@/lib/data";
+import { getPackages } from "@/lib/packages";
 
 export const metadata: Metadata = {
   title: "Paket Foto Wisuda",
@@ -24,7 +31,13 @@ const faqJsonLd = {
   })),
 };
 
-export default function PackagesPage() {
+export const dynamic = "force-dynamic";
+
+export default async function PackagesPage() {
+  const { packages, note } = await getPackages();
+  const inquiryHref = `${WHATSAPP_BASE_URL}/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
+    PRICELIST_INQUIRY_MESSAGE,
+  )}`;
   return (
     <div className="bg-zinc-50 dark:bg-zinc-950 min-h-screen py-16 md:py-24 transition-colors duration-300">
       <script
@@ -41,15 +54,24 @@ export default function PackagesPage() {
           <h1 className="text-4xl font-bold tracking-tighter text-zinc-900 dark:text-zinc-50 sm:text-5xl md:text-6xl mb-4 leading-tight">
             Paket &amp; Harga Foto
           </h1>
-          <p className="text-zinc-650 dark:text-zinc-400 text-sm leading-relaxed">
-            Pilih paket terbaik yang sesuai dengan konsep wisuda Anda.
-            Transparan, lengkap, dan tanpa biaya tersembunyi.
+          <p className="text-zinc-650 dark:text-zinc-400 text-sm leading-relaxed mb-6">
+            Pilih paket terbaik yang sesuai dengan konsep wisuda Anda. Chat
+            kami untuk info harga dan cek ketersediaan jadwal.
           </p>
+          <a
+            href={inquiryHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-amber-400 px-7 py-3.5 text-sm font-medium text-zinc-950 transition-colors hover:bg-amber-300 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-50 dark:focus-visible:ring-offset-zinc-950"
+          >
+            <MessageCircle className="h-5 w-5" />
+            Tanya Harga via WhatsApp
+          </a>
         </div>
 
         {/* Packages Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-          {PACKAGES.map((pkg, index) => (
+          {packages.map((pkg, index) => (
             <ScrollReveal key={pkg.id} delay={index * 0.05}>
               <PackageCard pkg={pkg} />
             </ScrollReveal>
@@ -58,7 +80,7 @@ export default function PackagesPage() {
 
         {/* Add-on Note */}
         <p className="text-center text-sm text-zinc-600 dark:text-zinc-400 mb-24">
-          {PACKAGES_NOTE}
+          {note}
         </p>
 
         {/* SOP Booking Process Section (Reused Component) */}

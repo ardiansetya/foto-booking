@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import AdminGallery from "@/components/admin/AdminGallery";
+import AdminTabs from "@/components/admin/AdminTabs";
 import { GALLERY_CATEGORIES, getAdminPhotos } from "@/lib/gallery";
 import Providers from "./Providers";
 
@@ -35,7 +35,7 @@ export default async function AdminPage() {
         )}
 
         <Providers>
-          <AdminGallery
+          <AdminTabs
             initialPhotos={photos}
             categories={GALLERY_CATEGORIES}
             blobReady={blobReady}
