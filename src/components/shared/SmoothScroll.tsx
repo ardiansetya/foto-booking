@@ -17,5 +17,9 @@ export default function SmoothScroll() {
 
   if (reduceMotion) return null;
 
-  return <ReactLenis root options={{ anchors: true }} />;
+  // allowNestedScroll lets textareas and other scrollable elements scroll
+  // natively instead of the page scrolling under the cursor.
+  return (
+    <ReactLenis root options={{ anchors: true, allowNestedScroll: true }} />
+  );
 }

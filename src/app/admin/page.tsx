@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import AdminTabs from "@/components/admin/AdminTabs";
 import { GALLERY_CATEGORIES, getAdminPhotos } from "@/lib/gallery";
+import { isSupabaseConfigured } from "@/lib/supabase/admin";
 import Providers from "./Providers";
 
 export const metadata: Metadata = {
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
   const photos = await getAdminPhotos();
-  const blobReady = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+  const storageReady = isSupabaseConfigured();
 
   return (
     <div className="bg-zinc-50 dark:bg-zinc-950 min-h-screen py-12 md:py-16 transition-colors duration-300">
@@ -27,10 +28,10 @@ export default async function AdminPage() {
           </p>
         </div>
 
-        {!blobReady && (
+        {!storageReady && (
           <div className="mb-8 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/20 p-4 text-sm text-amber-800 dark:text-amber-300">
-            Vercel Blob belum terhubung. Upload dan hapus foto belum aktif.
-            Hubungkan Blob store di dashboard Vercel.
+            Supabase belum terhubung. Set env NEXT_PUBLIC_SUPABASE_URL,
+            NEXT_PUBLIC_SUPABASE_ANON_KEY, dan SUPABASE_SERVICE_ROLE_KEY.
           </div>
         )}
 
@@ -38,7 +39,7 @@ export default async function AdminPage() {
           <AdminTabs
             initialPhotos={photos}
             categories={GALLERY_CATEGORIES}
-            blobReady={blobReady}
+            storageReady={storageReady}
           />
         </Providers>
       </div>

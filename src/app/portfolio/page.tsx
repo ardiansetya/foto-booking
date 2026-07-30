@@ -9,6 +9,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/portfolio" },
 };
 
+export const dynamic = "force-dynamic";
+
 export default async function PortfolioPage() {
   const photos = await getGalleryPhotos();
   return (

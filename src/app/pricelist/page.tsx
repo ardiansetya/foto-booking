@@ -7,7 +7,6 @@ import {
   WHATSAPP_BASE_URL,
   WHATSAPP_NUMBER,
 } from "@/lib/constants";
-import { EDITING_NOTES, RULES } from "@/lib/data";
 import { getPackages } from "@/lib/packages";
 
 export const metadata: Metadata = {
@@ -20,7 +19,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function PricelistPage() {
-  const { packages, note } = await getPackages();
+  const { packages, note, editing, rules } = await getPackages();
   const waHref = `${WHATSAPP_BASE_URL}/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
     PRICELIST_INQUIRY_MESSAGE,
   )}`;
@@ -64,7 +63,7 @@ export default async function PricelistPage() {
               Editing
             </h2>
             <ul className="flex flex-col gap-3 text-sm text-zinc-650 dark:text-zinc-400">
-              {EDITING_NOTES.map((item) => (
+              {editing.map((item) => (
                 <li key={item} className="flex gap-3 items-start">
                   <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500 dark:bg-amber-400" />
                   <span className="leading-relaxed">{item}</span>
@@ -78,7 +77,7 @@ export default async function PricelistPage() {
               Rules
             </h2>
             <ul className="flex flex-col gap-3 text-sm text-zinc-650 dark:text-zinc-400">
-              {RULES.map((item) => (
+              {rules.map((item) => (
                 <li key={item} className="flex gap-3 items-start">
                   <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500 dark:bg-amber-400" />
                   <span className="leading-relaxed">{item}</span>

@@ -10,6 +10,8 @@ const KEY = ["admin-packages"] as const;
 interface Manifest {
   note: string;
   packages: Package[];
+  editing: string[];
+  rules: string[];
 }
 
 function blankPackage(): Package {
@@ -31,6 +33,8 @@ export default function PackageManager() {
   const qc = useQueryClient();
   const [draft, setDraft] = useState<Package[]>([]);
   const [note, setNote] = useState("");
+  const [editing, setEditing] = useState("");
+  const [rules, setRules] = useState("");
   const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -48,17 +52,30 @@ export default function PackageManager() {
     if (data && !dirty) {
       setDraft(data.packages);
       setNote(data.note);
+      setEditing((data.editing ?? []).join("\n"));
+      setRules((data.rules ?? []).join("\n"));
     }
   }, [data, dirty]);
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch("/api/admin/package", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ note, packages: draft }),
-      });
-      if (!res.ok) throw new Error("save_failed");
+      const [pkgRes, setRes] = await Promise.all([
+        fetch("/api/admin/package", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ packages: draft }),
+        }),
+        fetch("/api/admin/settings", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            note,
+            editing: editing.split("\n"),
+            rules: rules.split("\n"),
+          }),
+        }),
+      ]);
+      if (!pkgRes.ok || !setRes.ok) throw new Error("save_failed");
     },
     onSuccess: async () => {
       setDirty(false);
@@ -134,6 +151,48 @@ export default function PackageManager() {
           }}
           className={inputClass}
         />
+      </div>
+
+      {/* Editing & Rules */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-8">
+        <div>
+          <label
+            htmlFor="pkg-editing"
+            className="text-sm font-medium text-zinc-800 dark:text-zinc-200 block mb-2"
+          >
+            Editing (satu poin per baris)
+          </label>
+          <textarea
+            id="pkg-editing"
+            rows={4}
+            data-lenis-prevent
+            value={editing}
+            onChange={(e) => {
+              setDirty(true);
+              setEditing(e.target.value);
+            }}
+            className={`${inputClass} resize-y scrollbar-clean`}
+          />
+        </div>
+        <div>
+          <label
+            htmlFor="pkg-rules"
+            className="text-sm font-medium text-zinc-800 dark:text-zinc-200 block mb-2"
+          >
+            Rules (satu poin per baris)
+          </label>
+          <textarea
+            id="pkg-rules"
+            rows={4}
+            data-lenis-prevent
+            value={rules}
+            onChange={(e) => {
+              setDirty(true);
+              setRules(e.target.value);
+            }}
+            className={`${inputClass} resize-y scrollbar-clean`}
+          />
+        </div>
       </div>
 
       {/* Package cards */}
@@ -213,11 +272,12 @@ export default function PackageManager() {
               </span>
               <textarea
                 rows={5}
+                data-lenis-prevent
                 value={p.includes.join("\n")}
                 onChange={(e) =>
                   update(i, { includes: e.target.value.split("\n") })
                 }
-                className={`${inputClass} resize-y`}
+                className={`${inputClass} resize-y scrollbar-clean`}
               />
             </div>
           </div>

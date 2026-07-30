@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { upload } from "@vercel/blob/client";
+import { createClient } from "@supabase/supabase-js";
 import {
   Eraser,
   Eye,
@@ -28,14 +28,21 @@ import {
 } from "@/components/ui/alert-dialog";
 import type { AdminPhoto, GalleryCategory } from "@/lib/gallery";
 
-type Item = AdminPhoto & { temp?: boolean };
+type Item = AdminPhoto & { temp?: boolean; path?: string };
 
 const KEY = ["admin-photos"] as const;
+
+const supabaseBrowser = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
+    "",
+);
 
 interface Props {
   initialPhotos: AdminPhoto[];
   categories: { id: GalleryCategory; label: string }[];
-  blobReady: boolean;
+  storageReady: boolean;
 }
 
 interface Confirm {
@@ -74,7 +81,7 @@ async function toWebp(
 export default function AdminGallery({
   initialPhotos,
   categories,
-  blobReady,
+  storageReady,
 }: Props) {
   const router = useRouter();
   const qc = useQueryClient();
@@ -204,15 +211,28 @@ export default function AdminGallery({
       arr.map(async (file): Promise<Item | null> => {
         try {
           const { blob, width, height } = await toWebp(file);
-          const id = crypto.randomUUID();
-          const result = await upload(`gallery/${uploadCat}/${id}.webp`, blob, {
-            access: "public",
-            handleUploadUrl: "/api/blob-upload",
-            contentType: "image/webp",
+          // 1. Ask our server for a signed upload URL (auth via cookie).
+          const signRes = await fetch("/api/admin/upload-url", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ category: uploadCat }),
           });
+          if (!signRes.ok) return null;
+          const { id, path, token, publicUrl } = (await signRes.json()) as {
+            id: string;
+            path: string;
+            token: string;
+            publicUrl: string;
+          };
+          // 2. Browser uploads straight to Supabase Storage.
+          const up = await supabaseBrowser.storage
+            .from("gallery")
+            .uploadToSignedUrl(path, token, blob, { contentType: "image/webp" });
+          if (up.error) return null;
           return {
             id,
-            src: result.url,
+            src: publicUrl,
+            path,
             width,
             height,
             alt: `Foto ${uploadCat}`,
@@ -240,14 +260,17 @@ export default function AdminGallery({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          photos: uploaded.map(({ id, src, width, height, alt, category }) => ({
-            id,
-            src,
-            width,
-            height,
-            alt,
-            category,
-          })),
+          photos: uploaded.map(
+            ({ id, src, path, width, height, alt, category }) => ({
+              id,
+              src,
+              path,
+              width,
+              height,
+              alt,
+              category,
+            }),
+          ),
         }),
       });
       if (!res.ok) setNotice("Foto terupload tapi gagal disimpan ke galeri.");
@@ -396,7 +419,7 @@ export default function AdminGallery({
           })}
         </div>
         <div className="flex items-center gap-2">
-          {blobReady && (
+          {storageReady && (
             <button
               type="button"
               disabled={cleaning}
@@ -423,7 +446,7 @@ export default function AdminGallery({
       </div>
 
       {/* Upload */}
-      {blobReady && (
+      {storageReady && (
         <div className="mb-8">
           <input
             ref={fileRef}
@@ -451,12 +474,12 @@ export default function AdminGallery({
         </div>
       )}
 
-      {/* Recovery: manifest lost but photos may still be in storage */}
-      {blobReady && list.length === 0 && (
+      {/* Recovery: rows missing but files may still be in Supabase Storage */}
+      {storageReady && list.length === 0 && (
         <div className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/20 p-4">
           <p className="text-sm text-amber-800 dark:text-amber-300">
-            Galeri kosong. Jika foto masih ada di penyimpanan, daftar foto bisa
-            dipulihkan.
+            Galeri kosong. Jika file foto masih ada di penyimpanan, daftar foto
+            bisa dipulihkan.
           </p>
           <button
             type="button"
@@ -577,7 +600,7 @@ export default function AdminGallery({
                     ) : (
                       <button
                         type="button"
-                        disabled={busy || !blobReady}
+                        disabled={busy || !storageReady}
                         onClick={() => askDelete(p)}
                         title={p.managed ? "Hapus foto" : "Sembunyikan foto"}
                         className="p-1.5 rounded-md text-zinc-400 hover:text-red-500 transition-colors disabled:opacity-40"

@@ -1,24 +1,22 @@
 import { NextResponse } from "next/server";
-import { getPackages, type PackagesManifest } from "@/lib/packages";
-import { savePackagesManifest } from "@/lib/packagesStore";
+import { getPackages } from "@/lib/packages";
+import { isSupabaseConfigured, supabaseAdmin } from "@/lib/supabase/admin";
 import type { Package } from "@/lib/types";
 
 export const runtime = "nodejs";
 
 export async function GET() {
-  const manifest = await getPackages();
-  return NextResponse.json(manifest);
+  return NextResponse.json(await getPackages());
 }
 
-// Replace the whole package list at once (admin edits locally, then saves).
+// Replace the whole package list (admin edits locally, then saves).
 export async function PUT(request: Request) {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+  if (!isSupabaseConfigured()) {
     return NextResponse.json({ error: "not_configured" }, { status: 500 });
   }
-
-  let body: Partial<PackagesManifest>;
+  let body: { packages?: Partial<Package>[] };
   try {
-    body = (await request.json()) as Partial<PackagesManifest>;
+    body = (await request.json()) as typeof body;
   } catch {
     return NextResponse.json({ error: "bad_request" }, { status: 400 });
   }
@@ -26,25 +24,31 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "missing_packages" }, { status: 400 });
   }
 
-  const packages: Package[] = body.packages
+  const rows = body.packages
     .filter((p) => p && typeof p.name === "string" && p.name.trim() !== "")
     .map((p, i) => ({
       id: p.id?.trim() || `pkg-${Date.now()}-${i}`,
-      name: p.name.trim(),
+      name: (p.name as string).trim(),
       slug: p.slug?.trim() || `pkg-${i}`,
       description: p.description ?? "",
       people: p.people ?? "",
       duration: p.duration ?? "",
       photos: p.photos ?? "",
+      price: typeof p.price === "number" ? p.price : null,
       includes: Array.isArray(p.includes)
         ? p.includes.filter((x) => x.trim() !== "")
         : [],
-      price: typeof p.price === "number" ? p.price : undefined,
+      sort: i,
     }));
 
-  await savePackagesManifest({
-    note: typeof body.note === "string" ? body.note : "",
-    packages,
-  });
-  return NextResponse.json({ ok: true, count: packages.length });
+  const db = supabaseAdmin();
+  // Replace: clear then insert.
+  await db.from("packages").delete().neq("id", "");
+  if (rows.length > 0) {
+    const { error } = await db.from("packages").insert(rows);
+    if (error) {
+      return NextResponse.json({ error: "insert_failed" }, { status: 500 });
+    }
+  }
+  return NextResponse.json({ ok: true, count: rows.length });
 }

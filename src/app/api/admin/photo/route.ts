@@ -1,17 +1,12 @@
-import { del } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import { type GalleryCategory, getAdminPhotos } from "@/lib/gallery";
-import { loadManifest, saveManifest } from "@/lib/galleryStore";
+import { GALLERY_BUCKET, isSupabaseConfigured, supabaseAdmin } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 
-// List all photos for the admin manager.
-export async function GET() {
-  return NextResponse.json({ photos: await getAdminPhotos() });
-}
-
 interface RegisterInput {
   id?: string;
+  path?: string;
   src?: string;
   width?: number;
   height?: number;
@@ -19,104 +14,99 @@ interface RegisterInput {
   category?: GalleryCategory;
 }
 
-// Register photos already uploaded to Blob by the client.
-// Accepts one photo or a batch, so a multi-file upload writes the
-// manifest once instead of racing one request per file.
+// List all photos for the admin manager.
+export async function GET() {
+  return NextResponse.json({ photos: await getAdminPhotos() });
+}
+
+// Register photos already uploaded to Supabase Storage by the client.
 export async function POST(request: Request) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json({ error: "not_configured" }, { status: 500 });
+  }
   let body: RegisterInput | { photos?: RegisterInput[] };
   try {
     body = (await request.json()) as typeof body;
   } catch {
     return NextResponse.json({ error: "bad_request" }, { status: 400 });
   }
-
   const incoming: RegisterInput[] =
     "photos" in body && Array.isArray(body.photos)
       ? body.photos
       : [body as RegisterInput];
 
-  const valid = incoming.filter((p) => p.id && p.src && p.category);
-  if (valid.length === 0) {
+  const rows = incoming
+    .filter((p) => p.id && p.src && p.path && p.category)
+    .map((p) => ({
+      id: p.id as string,
+      path: p.path as string,
+      url: p.src as string,
+      category: p.category as GalleryCategory,
+      alt: p.alt || `Foto ${p.category}`,
+      width: p.width ?? 1200,
+      height: p.height ?? 800,
+    }));
+  if (rows.length === 0) {
     return NextResponse.json({ error: "missing_fields" }, { status: 400 });
   }
 
-  const manifest = await loadManifest();
-  const existing = new Set(manifest.photos.map((p) => p.id));
-  for (const p of valid) {
-    if (existing.has(p.id as string)) continue;
-    manifest.photos.push({
-      id: p.id as string,
-      src: p.src as string,
-      width: p.width ?? 1200,
-      height: p.height ?? 800,
-      alt: p.alt || `Foto ${p.category}`,
-      category: p.category as GalleryCategory,
-      managed: true,
-    });
+  const { error } = await supabaseAdmin()
+    .from("photos")
+    .upsert(rows, { onConflict: "id" });
+  if (error) {
+    return NextResponse.json({ error: "insert_failed" }, { status: 500 });
   }
-  await saveManifest(manifest);
-  return NextResponse.json({ ok: true, added: valid.length });
+  return NextResponse.json({ ok: true, added: rows.length });
 }
 
-// Delete a photo. Managed (Blob) photos are removed; repo seed photos are hidden.
+// Delete a photo (row + storage object).
 export async function DELETE(request: Request) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json({ error: "not_configured" }, { status: 500 });
+  }
   let id = "";
   try {
-    const body = (await request.json()) as { id?: string };
-    id = body.id ?? "";
+    id = ((await request.json()) as { id?: string }).id ?? "";
   } catch {
     return NextResponse.json({ error: "bad_request" }, { status: 400 });
   }
   if (!id) return NextResponse.json({ error: "no_id" }, { status: 400 });
 
-  const manifest = await loadManifest();
-  const managed = manifest.photos.find((p) => p.id === id);
-
-  if (managed) {
-    try {
-      await del(managed.src);
-    } catch {
-      // ignore blob delete failure; still drop from manifest
-    }
-    manifest.photos = manifest.photos.filter((p) => p.id !== id);
-    delete manifest.featured[id];
-  } else if (!manifest.hidden.includes(id)) {
-    manifest.hidden.push(id);
-    delete manifest.featured[id];
+  const db = supabaseAdmin();
+  const { data } = await db.from("photos").select("path").eq("id", id).single();
+  if (data?.path) {
+    await db.storage.from(GALLERY_BUCKET).remove([data.path]);
   }
-
-  await saveManifest(manifest);
+  await db.from("photos").delete().eq("id", id);
   return NextResponse.json({ ok: true });
 }
 
-// Update flags: toggle featured, or unhide a repo seed photo.
+// Update flags: featured / hero.
 export async function PATCH(request: Request) {
-  let body: {
-    id?: string;
-    featured?: boolean;
-    hidden?: boolean;
-    hero?: boolean;
-  };
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json({ error: "not_configured" }, { status: 500 });
+  }
+  let body: { id?: string; featured?: boolean; hero?: boolean };
   try {
     body = (await request.json()) as typeof body;
   } catch {
     return NextResponse.json({ error: "bad_request" }, { status: 400 });
   }
-  const id = body.id ?? "";
-  if (!id) return NextResponse.json({ error: "no_id" }, { status: 400 });
+  if (!body.id) return NextResponse.json({ error: "no_id" }, { status: 400 });
 
-  const manifest = await loadManifest();
-
-  if (typeof body.featured === "boolean") {
-    manifest.featured[id] = body.featured;
-  }
-  if (typeof body.hero === "boolean") {
-    manifest.hero[id] = body.hero;
-  }
-  if (body.hidden === false) {
-    manifest.hidden = manifest.hidden.filter((h) => h !== id);
+  const patch: Record<string, boolean> = {};
+  if (typeof body.featured === "boolean") patch.featured = body.featured;
+  if (typeof body.hero === "boolean") patch.hero = body.hero;
+  if (Object.keys(patch).length === 0) {
+    return NextResponse.json({ error: "no_fields" }, { status: 400 });
   }
 
-  await saveManifest(manifest);
+  const { error } = await supabaseAdmin()
+    .from("photos")
+    .update(patch)
+    .eq("id", body.id);
+  if (error) {
+    return NextResponse.json({ error: "update_failed" }, { status: 500 });
+  }
   return NextResponse.json({ ok: true });
 }

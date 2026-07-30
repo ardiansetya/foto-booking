@@ -1,5 +1,5 @@
 import "server-only";
-import { list } from "@vercel/blob";
+import { supabaseRead } from "./supabase/read";
 
 export type GalleryCategory =
   | "personal"
@@ -24,78 +24,56 @@ export interface GalleryPhoto {
   alt: string;
   category: GalleryCategory;
   featured?: boolean;
-  /** shown as the hero background on the home page */
   hero?: boolean;
-  blurDataURL?: string;
-  /** true = admin upload (Blob, deletable); false = repo seed photo */
+  /** always true now (every photo lives in Supabase and is deletable) */
   managed?: boolean;
 }
 
-export interface GalleryManifest {
-  hidden: string[]; // ids of repo seed photos hidden by owner
-  featured: Record<string, boolean>; // id -> featured override
-  hero: Record<string, boolean>; // id -> hero background override
-  photos: GalleryPhoto[]; // admin uploads (Blob)
+export interface AdminPhoto extends GalleryPhoto {
+  hidden: boolean;
 }
 
-export const MANIFEST_PATH = "gallery/manifest.json";
+interface PhotoRow {
+  id: string;
+  path: string;
+  url: string;
+  category: GalleryCategory;
+  alt: string;
+  width: number;
+  height: number;
+  featured: boolean;
+  hero: boolean;
+  sort: number;
+}
 
-export const EMPTY_MANIFEST: GalleryManifest = {
-  hidden: [],
-  featured: {},
-  hero: {},
-  photos: [],
-};
-
-// All photos now live in Blob; no bundled seed photos remain.
-export const STATIC_PHOTOS: GalleryPhoto[] = [];
-
-/**
- * Reads the manifest.
- * Returns null only when it genuinely does not exist yet.
- * Throws on read failure so callers never mistake an error for "empty",
- * which previously let a cleanup wipe every photo.
- */
-export async function readManifest(): Promise<GalleryManifest | null> {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return null;
-  const { blobs } = await list({ prefix: MANIFEST_PATH });
-  const manifest = blobs.find((b) => b.pathname === MANIFEST_PATH);
-  if (!manifest) return null;
-  const res = await fetch(manifest.url, { cache: "no-store" });
-  if (!res.ok) throw new Error(`manifest_read_failed_${res.status}`);
-  const data = (await res.json()) as Partial<GalleryManifest>;
+function toPhoto(r: PhotoRow): GalleryPhoto {
   return {
-    hidden: data.hidden ?? [],
-    featured: data.featured ?? {},
-    hero: data.hero ?? {},
-    photos: data.photos ?? [],
+    id: r.id,
+    src: r.url,
+    width: r.width,
+    height: r.height,
+    alt: r.alt,
+    category: r.category,
+    featured: r.featured,
+    hero: r.hero,
+    managed: true,
   };
 }
 
-/** Read that never throws; for public pages where an empty gallery is acceptable. */
-async function readManifestSafe(): Promise<GalleryManifest | null> {
-  try {
-    return await readManifest();
-  } catch {
-    return null;
-  }
+async function fetchRows(): Promise<PhotoRow[]> {
+  const db = supabaseRead();
+  if (!db) return [];
+  const { data, error } = await db
+    .from("photos")
+    .select("*")
+    .order("sort", { ascending: true })
+    .order("created_at", { ascending: true });
+  if (error || !data) return [];
+  return data as PhotoRow[];
 }
 
-function merge(manifest: GalleryManifest | null): GalleryPhoto[] {
-  if (!manifest) return STATIC_PHOTOS;
-  const seed = STATIC_PHOTOS.filter((p) => !manifest.hidden.includes(p.id));
-  const all = [...seed, ...manifest.photos];
-  return all.map((p) => ({
-    ...p,
-    featured:
-      p.id in manifest.featured ? manifest.featured[p.id] : p.featured,
-    hero: p.id in manifest.hero ? manifest.hero[p.id] : p.hero,
-  }));
-}
-
-/** Full gallery for public pages (seed minus hidden, plus admin uploads). */
 export async function getGalleryPhotos(): Promise<GalleryPhoto[]> {
-  return merge(await readManifestSafe());
+  return (await fetchRows()).map(toPhoto);
 }
 
 export async function getFeaturedPhotos(): Promise<GalleryPhoto[]> {
@@ -103,9 +81,8 @@ export async function getFeaturedPhotos(): Promise<GalleryPhoto[]> {
 }
 
 /**
- * Hero background photos.
- * One photo renders static, several rotate automatically.
- * Falls back to a landscape featured photo when none are marked.
+ * Hero background photos: one renders static, several rotate.
+ * Falls back to a landscape featured photo, then any photo.
  */
 export async function getHeroPhotos(): Promise<GalleryPhoto[]> {
   const all = await getGalleryPhotos();
@@ -118,26 +95,6 @@ export async function getHeroPhotos(): Promise<GalleryPhoto[]> {
   return landscape ? [landscape] : [];
 }
 
-export interface AdminPhoto extends GalleryPhoto {
-  hidden: boolean;
-}
-
-/** Photos for the admin manager: Blob uploads + seed not yet hidden/migrated. */
 export async function getAdminPhotos(): Promise<AdminPhoto[]> {
-  const manifest = (await readManifest()) ?? EMPTY_MANIFEST;
-  const withFeatured = (p: GalleryPhoto): boolean =>
-    p.id in manifest.featured ? manifest.featured[p.id] : Boolean(p.featured);
-  const withHero = (p: GalleryPhoto): boolean =>
-    p.id in manifest.hero ? manifest.hero[p.id] : Boolean(p.hero);
-  const decorate = (p: GalleryPhoto): AdminPhoto => ({
-    ...p,
-    featured: withFeatured(p),
-    hero: withHero(p),
-    hidden: false,
-  });
-  const seed = STATIC_PHOTOS.filter(
-    (p) => !manifest.hidden.includes(p.id),
-  ).map(decorate);
-  const managed = manifest.photos.map(decorate);
-  return [...managed, ...seed];
+  return (await getGalleryPhotos()).map((p) => ({ ...p, hidden: false }));
 }

@@ -9,7 +9,7 @@ import PackageManager from "./PackageManager";
 interface Props {
   initialPhotos: AdminPhoto[];
   categories: { id: GalleryCategory; label: string }[];
-  blobReady: boolean;
+  storageReady: boolean;
 }
 
 export default function AdminTabs(props: Props) {

@@ -6,6 +6,8 @@ import SelectedWorks from "@/components/home/SelectedWorks";
 import Services from "@/components/home/Services";
 import Testimonials from "@/components/home/Testimonials";
 
+export const dynamic = "force-dynamic";
+
 export default function Home() {
   return (
     <>

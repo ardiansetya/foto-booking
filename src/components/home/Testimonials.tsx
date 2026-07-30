@@ -18,7 +18,7 @@ export default function Testimonials() {
         </ScrollReveal>
 
         {/* Scroll Snap Grid */}
-        <div className="flex gap-6 overflow-x-auto pb-8 snap-x snap-mandatory scrollbar-thin scrollbar-track-zinc-200 dark:scrollbar-track-zinc-900 scrollbar-thumb-zinc-300 dark:scrollbar-thumb-zinc-800">
+        <div className="flex gap-6 overflow-x-auto pb-8 snap-x snap-mandatory scrollbar-clean">
           {TESTIMONIALS.map((testi, _index) => (
             <div
               key={testi.id}

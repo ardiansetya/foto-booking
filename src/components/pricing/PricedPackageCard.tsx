@@ -9,11 +9,15 @@ function bookingMessage(pkg: Package): string {
       : "";
   return `Halo kak, saya mau booking paket ${pkg.name}${price} di Omegraduation.
 
-nama :
-wisuda kampus :
-lokasi foto :
-tanggal :
-jam :
+Nama :
+Wisuda kampus :
+Lokasi foto :
+Tanggal :
+Jam :
+Instagram :
+Instagram MUA :
+Instagram Kebaya :
+
 
 terima kasih`;
 }

@@ -1,47 +1,39 @@
-import { del, list } from "@vercel/blob";
 import { NextResponse } from "next/server";
-import { MANIFEST_PATH } from "@/lib/gallery";
-import { loadManifest } from "@/lib/galleryStore";
+import {
+  GALLERY_BUCKET,
+  isSupabaseConfigured,
+  supabaseAdmin,
+} from "@/lib/supabase/admin";
+import { GALLERY_CATEGORIES } from "@/lib/gallery";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
 
-// Remove orphan blobs under gallery/ that are not referenced by the manifest.
-// These accumulate from interrupted uploads/migrations.
+// Delete storage objects not referenced by the photos table.
 export async function POST() {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+  if (!isSupabaseConfigured()) {
     return NextResponse.json({ error: "not_configured" }, { status: 500 });
   }
+  const db = supabaseAdmin();
 
-  const manifest = await loadManifest();
-
-  // Safety: an empty manifest would mark every blob as an orphan and wipe
-  // the whole gallery. Refuse instead.
-  if (manifest.photos.length === 0) {
-    return NextResponse.json({ error: "manifest_empty" }, { status: 409 });
+  const { data: rows } = await db.from("photos").select("path");
+  if (!rows || rows.length === 0) {
+    return NextResponse.json({ error: "table_empty" }, { status: 409 });
   }
-
-  const keep = new Set(manifest.photos.map((p) => p.src));
+  const keep = new Set(rows.map((r) => r.path as string));
 
   const orphans: string[] = [];
-  let cursor: string | undefined;
-  do {
-    const { blobs, cursor: next, hasMore } = await list({
-      prefix: "gallery/",
-      cursor,
-      limit: 1000,
-    });
-    for (const b of blobs) {
-      if (b.pathname === MANIFEST_PATH) continue;
-      if (!keep.has(b.url)) orphans.push(b.url);
+  for (const cat of GALLERY_CATEGORIES) {
+    const { data: files } = await db.storage
+      .from(GALLERY_BUCKET)
+      .list(cat.id, { limit: 1000 });
+    for (const f of files ?? []) {
+      const path = `${cat.id}/${f.name}`;
+      if (!keep.has(path)) orphans.push(path);
     }
-    cursor = hasMore ? next : undefined;
-  } while (cursor);
-
-  // del accepts an array; chunk to stay well within limits.
-  for (let i = 0; i < orphans.length; i += 100) {
-    await del(orphans.slice(i, i + 100));
   }
 
+  if (orphans.length > 0) {
+    await db.storage.from(GALLERY_BUCKET).remove(orphans);
+  }
   return NextResponse.json({ ok: true, deleted: orphans.length });
 }
