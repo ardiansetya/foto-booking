@@ -40,54 +40,97 @@ async function fetchAllImages(folderId: string): Promise<DriveFile[]> {
 
 /* ---------- Generator mode (fotografer) ---------- */
 
+function buildClientMessage(downloadUrl: string, pickUrl: string): string {
+  return `Hallo kak mau kirim link google drive nya yang file mentah ya,
+link yang bisa di download ini ya :
+${downloadUrl}
+
+cara pemilihan file yang mau di edit ini ya kakak
+1. masuk link ini
+${pickUrl}
+2. pilih jumlah file nya sesuai paket yang di pilih ya kak
+3. send ke wa mimin
+
+Pemilihan edit di tunggu sampai 1 minggu ya terhitung H+1 selesai foto, untuk hasil editingnya estimasi 1 minggu jam kerja. Sabtu, minggu, dan hari libur nasional tidak dihitung karena libur 😁
+
+Terimakasih 🙏 kami segenap team Omegraduation mengucapkan happy graduation kakak 🥰🥰 sehat selalu 🫶🏻🫶🏻`;
+}
+
 function LinkGenerator() {
-  const [input, setInput] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [pickInput, setPickInput] = useState("");
+  const [downloadInput, setDownloadInput] = useState("");
+  const [copied, setCopied] = useState<"link" | "chat" | null>(null);
 
-  const folderId = extractFolderId(input);
+  const folderId = extractFolderId(pickInput);
   const shareUrl =
-    input.trim() !== "" ? `${SITE_URL}/pilih-foto?f=${folderId}` : "";
+    pickInput.trim() !== "" ? `${SITE_URL}/pilih-foto?f=${folderId}` : "";
+  const downloadUrl = downloadInput.trim();
+  const chatMessage =
+    shareUrl && downloadUrl ? buildClientMessage(downloadUrl, shareUrl) : "";
 
-  const handleCopy = async () => {
+  const copy = async (text: string, which: "link" | "chat") => {
     try {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      await navigator.clipboard.writeText(text);
+      setCopied(which);
+      setTimeout(() => setCopied(null), 2000);
     } catch {
-      setCopied(false);
+      setCopied(null);
     }
   };
+
+  const inputClass =
+    "w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 pl-9 pr-3 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:border-amber-400";
 
   return (
     <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 md:p-8 max-w-2xl transition-colors duration-300">
       <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50 mb-1">
-        Buat Link Galeri
+        Buat Link & Format Chat
       </h2>
       <p className="text-zinc-600 dark:text-zinc-400 text-sm leading-relaxed mb-6">
-        Tempel link folder Google Drive (pastikan folder di-share "Siapa saja
-        dengan link"), lalu kirim link galeri ke client.
+        Tempel dua link folder Google Drive (pastikan di-share "Siapa saja
+        dengan link"). Link galeri dan pesan siap kirim dibuat otomatis.
       </p>
 
+      {/* Folder untuk pemilihan foto */}
       <label
-        htmlFor="drive-link"
+        htmlFor="pick-folder"
         className="text-sm font-medium text-zinc-800 dark:text-zinc-200 block mb-2"
       >
-        Link Folder Google Drive
+        Folder foto untuk dipilih client
       </label>
       <div className="relative mb-4">
         <Link2 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 dark:text-zinc-500" />
         <input
-          id="drive-link"
+          id="pick-folder"
           type="text"
-          value={input}
+          value={pickInput}
           placeholder="https://drive.google.com/drive/folders/..."
-          onChange={(e) => setInput(e.target.value)}
-          className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 pl-9 pr-3 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:border-amber-400"
+          onChange={(e) => setPickInput(e.target.value)}
+          className={inputClass}
+        />
+      </div>
+
+      {/* Folder file mentah untuk diunduh */}
+      <label
+        htmlFor="download-folder"
+        className="text-sm font-medium text-zinc-800 dark:text-zinc-200 block mb-2"
+      >
+        Folder file mentah untuk diunduh client
+      </label>
+      <div className="relative mb-6">
+        <Link2 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 dark:text-zinc-500" />
+        <input
+          id="download-folder"
+          type="text"
+          value={downloadInput}
+          placeholder="https://drive.google.com/drive/folders/..."
+          onChange={(e) => setDownloadInput(e.target.value)}
+          className={inputClass}
         />
       </div>
 
       {shareUrl && (
-        <div className="rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/40 p-4">
+        <div className="rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/40 p-4 mb-4">
           <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-2">
             Link galeri untuk client:
           </p>
@@ -96,10 +139,10 @@ function LinkGenerator() {
           </p>
           <button
             type="button"
-            onClick={handleCopy}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-amber-400 px-5 text-sm font-medium text-zinc-950 transition-colors hover:bg-amber-300 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+            onClick={() => copy(shareUrl, "link")}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-amber-300 dark:border-amber-800 px-5 text-sm font-medium text-amber-800 dark:text-amber-300 transition-colors hover:bg-amber-100 dark:hover:bg-amber-950/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
           >
-            {copied ? (
+            {copied === "link" ? (
               <>
                 <Check className="h-4 w-4" />
                 Tersalin
@@ -112,6 +155,51 @@ function LinkGenerator() {
             )}
           </button>
         </div>
+      )}
+
+      {chatMessage ? (
+        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-2">
+            Pesan siap kirim ke client:
+          </p>
+          <pre className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-zinc-800 dark:text-zinc-200 max-h-72 overflow-y-auto scrollbar-clean mb-4">
+            {chatMessage}
+          </pre>
+          <div className="flex flex-wrap gap-3">
+            <a
+              href={`${WHATSAPP_BASE_URL}/?text=${encodeURIComponent(chatMessage)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-amber-400 px-5 text-sm font-medium text-zinc-950 transition-colors hover:bg-amber-300 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+            >
+              <MessageCircle className="h-4 w-4" />
+              Buka WhatsApp
+            </a>
+            <button
+              type="button"
+              onClick={() => copy(chatMessage, "chat")}
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-zinc-200 dark:border-zinc-800 px-5 text-sm font-medium text-zinc-700 dark:text-zinc-300 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+            >
+              {copied === "chat" ? (
+                <>
+                  <Check className="h-4 w-4 text-emerald-500 dark:text-emerald-400" />
+                  Tersalin
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4" />
+                  Salin Pesan
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      ) : (
+        shareUrl && (
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">
+            Isi folder file mentah untuk membuat pesan siap kirim.
+          </p>
+        )
       )}
     </div>
   );
