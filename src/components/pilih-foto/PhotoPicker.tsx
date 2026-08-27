@@ -57,16 +57,15 @@ Terimakasih 🙏 kami segenap team Omegraduation mengucapkan happy graduation ka
 }
 
 function LinkGenerator() {
-  const [pickInput, setPickInput] = useState("");
-  const [downloadInput, setDownloadInput] = useState("");
+  const [input, setInput] = useState("");
   const [copied, setCopied] = useState<"link" | "chat" | null>(null);
 
-  const folderId = extractFolderId(pickInput);
-  const shareUrl =
-    pickInput.trim() !== "" ? `${SITE_URL}/pilih-foto?f=${folderId}` : "";
-  const downloadUrl = downloadInput.trim();
-  const chatMessage =
-    shareUrl && downloadUrl ? buildClientMessage(downloadUrl, shareUrl) : "";
+  // One Drive folder serves both roles: the pasted URL is what the client
+  // downloads, and its id builds the selection link.
+  const downloadUrl = input.trim();
+  const folderId = extractFolderId(input);
+  const shareUrl = downloadUrl ? `${SITE_URL}/pilih-foto?f=${folderId}` : "";
+  const chatMessage = shareUrl ? buildClientMessage(downloadUrl, shareUrl) : "";
 
   const copy = async (text: string, which: "link" | "chat") => {
     try {
@@ -87,44 +86,24 @@ function LinkGenerator() {
         Buat Link & Format Chat
       </h2>
       <p className="text-zinc-600 dark:text-zinc-400 text-sm leading-relaxed mb-6">
-        Tempel dua link folder Google Drive (pastikan di-share "Siapa saja
-        dengan link"). Link galeri dan pesan siap kirim dibuat otomatis.
+        Tempel link folder Google Drive (pastikan di-share "Siapa saja dengan
+        link"). Link galeri dan pesan siap kirim dibuat otomatis.
       </p>
 
-      {/* Folder untuk pemilihan foto */}
       <label
-        htmlFor="pick-folder"
+        htmlFor="drive-link"
         className="text-sm font-medium text-zinc-800 dark:text-zinc-200 block mb-2"
       >
-        Folder foto untuk dipilih client
-      </label>
-      <div className="relative mb-4">
-        <Link2 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 dark:text-zinc-500" />
-        <input
-          id="pick-folder"
-          type="text"
-          value={pickInput}
-          placeholder="https://drive.google.com/drive/folders/..."
-          onChange={(e) => setPickInput(e.target.value)}
-          className={inputClass}
-        />
-      </div>
-
-      {/* Folder file mentah untuk diunduh */}
-      <label
-        htmlFor="download-folder"
-        className="text-sm font-medium text-zinc-800 dark:text-zinc-200 block mb-2"
-      >
-        Folder file mentah untuk diunduh client
+        Link Folder Google Drive
       </label>
       <div className="relative mb-6">
         <Link2 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 dark:text-zinc-500" />
         <input
-          id="download-folder"
+          id="drive-link"
           type="text"
-          value={downloadInput}
+          value={input}
           placeholder="https://drive.google.com/drive/folders/..."
-          onChange={(e) => setDownloadInput(e.target.value)}
+          onChange={(e) => setInput(e.target.value)}
           className={inputClass}
         />
       </div>
@@ -157,7 +136,7 @@ function LinkGenerator() {
         </div>
       )}
 
-      {chatMessage ? (
+      {chatMessage && (
         <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4">
           <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-2">
             Pesan siap kirim ke client:
@@ -194,12 +173,6 @@ function LinkGenerator() {
             </button>
           </div>
         </div>
-      ) : (
-        shareUrl && (
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">
-            Isi folder file mentah untuk membuat pesan siap kirim.
-          </p>
-        )
       )}
     </div>
   );
