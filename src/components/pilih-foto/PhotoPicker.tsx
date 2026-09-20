@@ -1,18 +1,24 @@
 "use client";
 
 import {
+  Calendar,
+  Camera,
   Check,
   Copy,
   FolderOpen,
+  Gem,
+  GraduationCap,
   ImageOff,
   Link2,
   MessageCircle,
+  User,
   X,
   ZoomIn,
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { SITE_URL, WHATSAPP_BASE_URL, WHATSAPP_NUMBER } from "@/lib/constants";
+import type { Package } from "@/lib/types";
 
 interface DriveFile {
   id: string;
@@ -180,11 +186,58 @@ function LinkGenerator() {
 
 /* ---------- Gallery mode (client) ---------- */
 
-function Gallery({ folderId }: { folderId: string }) {
+interface ClientForm {
+  name: string;
+  institution: string;
+  photoDate: string;
+  packageId: string;
+  photographerName: string;
+}
+
+const EMPTY_FORM: ClientForm = {
+  name: "",
+  institution: "",
+  photoDate: "",
+  packageId: "",
+  photographerName: "",
+};
+
+const DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+const MONTHS = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+];
+
+function formatDate(iso: string): string {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  return `${DAYS[dt.getDay()]}, ${d} ${MONTHS[m - 1]} ${y}`;
+}
+
+function Gallery({
+  folderId,
+  packages,
+}: {
+  folderId: string;
+  packages: Package[];
+}) {
   const [state, setState] = useState<FetchState>("idle");
   const [files, setFiles] = useState<DriveFile[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [zoomFile, setZoomFile] = useState<DriveFile | null>(null);
+  const [form, setForm] = useState<ClientForm>(EMPTY_FORM);
+  const [formSubmitted, setFormSubmitted] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -258,18 +311,110 @@ function Gallery({ folderId }: { folderId: string }) {
   }
 
   const selectedFiles = files.filter((f) => selected.has(f.id));
+  const selectedPackage = packages.find((p) => p.id === form.packageId);
+  const missingFields = [
+    form.name.trim() === "",
+    form.institution.trim() === "",
+    form.photoDate.trim() === "",
+    form.packageId === "",
+    form.photographerName.trim() === "",
+  ];
+  const formIncomplete = missingFields.some(Boolean);
+
   const message = `Halo kak, aku sudah selesai memilih foto untuk diedit ya.
+
+Data Pemesan:
+Nama: ${form.name}
+Kampus/Instansi: ${form.institution}
+Tanggal Foto: ${formatDate(form.photoDate)}
+Paket: ${selectedPackage?.name ?? form.packageId}
+Fotografer: ${form.photographerName}
 
 Daftar file:
 ${selectedFiles.map((f, i) => `${i + 1}. ${f.name}`).join("\n")}
 
 Total: ${selectedFiles.length} foto. Terima kasih!`;
-  const waHref = `${WHATSAPP_BASE_URL}/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+  const waHref =
+    selected.size > 0 && !formIncomplete
+      ? `${WHATSAPP_BASE_URL}/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`
+      : undefined;
+
+  const update = (key: keyof ClientForm, value: string) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleWhatsApp = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    setFormSubmitted(true);
+    if (formIncomplete) {
+      e.preventDefault();
+      if (typeof window !== "undefined") {
+        setTimeout(() => {
+          document
+            .getElementById("client-form")
+            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 50);
+      }
+    }
+  };
+
+  const fieldClass = (isMissing: boolean) =>
+    `w-full rounded-lg border bg-zinc-50 dark:bg-zinc-900 pl-9 pr-3 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 outline-none transition-colors [color-scheme:light] dark:[color-scheme:dark] focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:border-amber-400 ${
+      isMissing
+        ? "border-red-400 dark:border-red-500/60"
+        : "border-zinc-200 dark:border-zinc-800"
+    }`;
+
+  const selectClass = (isMissing: boolean) =>
+    `w-full rounded-lg border bg-zinc-50 dark:bg-zinc-900 pl-9 pr-3 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:border-amber-400 ${
+      isMissing
+        ? "border-red-400 dark:border-red-500/60"
+        : "border-zinc-200 dark:border-zinc-800"
+    }`;
+
+  const labelClass =
+    "text-sm font-medium text-zinc-800 dark:text-zinc-200";
+
+  const formFields: {
+    key: keyof ClientForm;
+    label: string;
+    placeholder: string;
+    type: "text" | "date";
+    icon: typeof User;
+  }[] = [
+    {
+      key: "name",
+      label: "Nama",
+      placeholder: "Nama Lengkap",
+      type: "text",
+      icon: User,
+    },
+    {
+      key: "institution",
+      label: "Kampus/Instansi",
+      placeholder: "Nama Kampus/Instansi",
+      type: "text",
+      icon: GraduationCap,
+    },
+    {
+      key: "photoDate",
+      label: "Tanggal Foto",
+      placeholder: "",
+      type: "date",
+      icon: Calendar,
+    },
+    {
+      key: "photographerName",
+      label: "Nama Fotografer",
+      placeholder: "Nama Fotografer",
+      type: "text",
+      icon: Camera,
+    },
+  ];
 
   return (
     <>
       {/* Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 pb-28">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 pb-16">
         {files.map((file) => {
           const isSelected = selected.has(file.id);
           return (
@@ -316,6 +461,88 @@ Total: ${selectedFiles.length} foto. Terima kasih!`;
         })}
       </div>
 
+      {/* Client form */}
+      <div
+        id="client-form"
+        className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 md:p-8 mb-28 scroll-mt-8 transition-colors duration-300"
+      >
+        <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50 mb-1">
+          Data Pemesan
+        </h2>
+        <p className="text-zinc-600 dark:text-zinc-400 text-sm leading-relaxed mb-6">
+          Lengkapi data di bawah ini agar fotografer mudah mengidentifikasi
+          pesanan kamu.
+        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {formFields.map((field) => {
+            const Icon = field.icon;
+            const isMissing =
+              formSubmitted && form[field.key].trim() === "";
+            return (
+              <div key={field.key} className="flex flex-col gap-2">
+                <label
+                  htmlFor={`client-${field.key}`}
+                  className={labelClass}
+                >
+                  {field.label}
+                  <span className="text-amber-500 dark:text-amber-400"> *</span>
+                </label>
+                <div className="relative">
+                  <Icon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 dark:text-zinc-500" />
+                  <input
+                    id={`client-${field.key}`}
+                    type={field.type}
+                    value={form[field.key]}
+                    placeholder={field.placeholder}
+                    onChange={(e) => update(field.key, e.target.value)}
+                    aria-invalid={isMissing}
+                    className={fieldClass(isMissing)}
+                  />
+                </div>
+                {isMissing && (
+                  <span className="text-xs text-red-500 dark:text-red-400">
+                    Wajib diisi.
+                  </span>
+                )}
+              </div>
+            );
+          })}
+
+          {/* Paket select */}
+          <div className="flex flex-col gap-2">
+            <label htmlFor="client-package" className={labelClass}>
+              Paket
+              <span className="text-amber-500 dark:text-amber-400"> *</span>
+            </label>
+            <div className="relative">
+              <Gem className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 dark:text-zinc-500" />
+              <select
+                id="client-package"
+                value={form.packageId}
+                onChange={(e) => update("packageId", e.target.value)}
+                aria-invalid={formSubmitted && form.packageId === ""}
+                className={selectClass(
+                  formSubmitted && form.packageId === "",
+                )}
+              >
+                <option value="">Pilih Paket</option>
+                {packages.map((pkg) => (
+                  <option key={pkg.id} value={pkg.id}>
+                    {pkg.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {formSubmitted && form.packageId === "" && (
+              <span className="text-xs text-red-500 dark:text-red-400">
+                Wajib diisi.
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
       {/* Sticky bottom bar */}
       <div className="fixed bottom-0 inset-x-0 z-40 border-t border-zinc-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-md">
         <div className="mx-auto max-w-7xl px-4 md:px-8 py-4 flex items-center justify-between gap-4">
@@ -323,14 +550,15 @@ Total: ${selectedFiles.length} foto. Terima kasih!`;
             {selected.size} foto dipilih
           </p>
           <a
-            href={selected.size > 0 ? waHref : undefined}
-            target={selected.size > 0 ? "_blank" : undefined}
-            rel={selected.size > 0 ? "noopener noreferrer" : undefined}
-            aria-disabled={selected.size === 0}
+            href={waHref ?? "#pilih-foto"}
+            target={waHref ? "_blank" : undefined}
+            rel={waHref ? "noopener noreferrer" : undefined}
+            onClick={handleWhatsApp}
+            aria-disabled={!waHref}
             className={`inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-              selected.size > 0
+              waHref
                 ? "bg-amber-400 text-zinc-950 hover:bg-amber-300 active:scale-[0.98]"
-                : "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-600 pointer-events-none"
+                : "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-600"
             }`}
           >
             <MessageCircle className="h-4 w-4" />
@@ -392,7 +620,11 @@ function ErrorBox({ title, body }: { title: string; body: string }) {
 
 /* ---------- Entry ---------- */
 
-export default function PhotoPicker() {
+export default function PhotoPicker({
+  initialPackages = [],
+}: {
+  initialPackages?: Package[];
+}) {
   const searchParams = useSearchParams();
   const folderId = searchParams.get("f");
 
@@ -400,7 +632,7 @@ export default function PhotoPicker() {
     return <LinkGenerator />;
   }
 
-  return <Gallery folderId={folderId} />;
+  return <Gallery folderId={folderId} packages={initialPackages} />;
 }
 
 export function PhotoPickerFallback() {

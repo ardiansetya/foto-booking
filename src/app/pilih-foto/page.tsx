@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import PhotoPicker, {
   PhotoPickerFallback,
 } from "@/components/pilih-foto/PhotoPicker";
+import { getPackages } from "@/lib/packages";
 
 export const metadata: Metadata = {
   title: "Pilih Foto",
@@ -11,7 +12,11 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function PilihFotoPage() {
+export const dynamic = "force-dynamic";
+
+export default async function PilihFotoPage() {
+  const packagesData = await getPackages();
+
   return (
     <div className="bg-zinc-50 dark:bg-zinc-950 min-h-screen py-16 md:py-24 transition-colors duration-300">
       <div className="mx-auto max-w-7xl px-4 md:px-8">
@@ -30,7 +35,7 @@ export default function PilihFotoPage() {
         </div>
 
         <Suspense fallback={<PhotoPickerFallback />}>
-          <PhotoPicker />
+          <PhotoPicker initialPackages={packagesData.packages} />
         </Suspense>
       </div>
     </div>
