@@ -4,6 +4,8 @@ import {
   Calendar,
   Camera,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   FolderOpen,
   Gem,
@@ -16,7 +18,7 @@ import {
   ZoomIn,
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { SITE_URL, WHATSAPP_BASE_URL, WHATSAPP_NUMBER } from "@/lib/constants";
 import type { Package } from "@/lib/types";
 
@@ -235,7 +237,8 @@ function Gallery({
   const [state, setState] = useState<FetchState>("idle");
   const [files, setFiles] = useState<DriveFile[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [zoomFile, setZoomFile] = useState<DriveFile | null>(null);
+  const [zoomIndex, setZoomIndex] = useState<number | null>(null);
+  const touchStartX = useRef<number | null>(null);
   const [form, setForm] = useState<ClientForm>(EMPTY_FORM);
   const [formSubmitted, setFormSubmitted] = useState(false);
 
@@ -269,15 +272,26 @@ function Gallery({
     });
   }, []);
 
-  // Close zoom on Escape
+  const step = useCallback(
+    (delta: number) => {
+      setZoomIndex((i) =>
+        i === null ? i : Math.min(files.length - 1, Math.max(0, i + delta)),
+      );
+    },
+    [files.length],
+  );
+
+  // Lightbox keyboard: Escape closes, arrows navigate
   useEffect(() => {
-    if (!zoomFile) return;
+    if (zoomIndex === null) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setZoomFile(null);
+      if (e.key === "Escape") setZoomIndex(null);
+      else if (e.key === "ArrowRight") step(1);
+      else if (e.key === "ArrowLeft") step(-1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [zoomFile]);
+  }, [zoomIndex, step]);
 
   if (state === "loading" || state === "idle") {
     return (
@@ -415,7 +429,7 @@ Total: ${selectedFiles.length} foto. Terima kasih!`;
     <>
       {/* Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 pb-16">
-        {files.map((file) => {
+        {files.map((file, index) => {
           const isSelected = selected.has(file.id);
           return (
             <div key={file.id} className="group relative">
@@ -446,9 +460,9 @@ Total: ${selectedFiles.length} foto. Terima kasih!`;
               {/* Zoom button */}
               <button
                 type="button"
-                onClick={() => setZoomFile(file)}
+                onClick={() => setZoomIndex(index)}
                 aria-label={`Lihat besar ${file.name}`}
-                className="absolute bottom-8 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-zinc-950/60 text-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                className="absolute bottom-8 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-zinc-950/60 text-white opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
               >
                 <ZoomIn className="h-4 w-4" />
               </button>
@@ -567,37 +581,112 @@ Total: ${selectedFiles.length} foto. Terima kasih!`;
         </div>
       </div>
 
-      {/* Zoom modal */}
-      {zoomFile && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/90 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label={zoomFile.name}
-        >
-          <button
-            type="button"
-            onClick={() => setZoomFile(null)}
-            aria-label="Tutup"
-            className="absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-zinc-900 text-white hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-          >
-            <X className="h-5 w-5" />
-          </button>
-          {/* biome-ignore lint/a11y/useKeyWithClickEvents: backdrop click-to-close, Escape handled globally */}
+      {/* Lightbox: swipe / arrows to browse, select without leaving */}
+      {zoomIndex !== null && files[zoomIndex] && (() => {
+        const zoomFile = files[zoomIndex];
+        const isSelected = selected.has(zoomFile.id);
+        const navClass =
+          "absolute top-1/2 -translate-y-1/2 flex h-11 w-11 items-center justify-center rounded-full bg-zinc-900/80 text-white hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400";
+        return (
           <div
-            className="max-h-full max-w-full flex flex-col items-center gap-3"
-            onClick={() => setZoomFile(null)}
+            className="fixed inset-0 z-50 flex flex-col bg-zinc-950/95"
+            role="dialog"
+            aria-modal="true"
+            aria-label={zoomFile.name}
+            onTouchStart={(e) => {
+              touchStartX.current = e.touches[0].clientX;
+            }}
+            onTouchEnd={(e) => {
+              const start = touchStartX.current;
+              touchStartX.current = null;
+              if (start === null) return;
+              const dx = e.changedTouches[0].clientX - start;
+              if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1);
+            }}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={thumbUrl(zoomFile.id, 1600)}
-              alt={zoomFile.name}
-              className="max-h-[85vh] max-w-full object-contain rounded-lg"
-            />
-            <p className="text-sm text-zinc-300">{zoomFile.name}</p>
+            <div className="flex items-center justify-between p-4">
+              <p className="text-sm font-medium text-zinc-300">
+                {zoomIndex + 1} / {files.length}
+                <span className="ml-3 text-amber-400">
+                  {selected.size} dipilih
+                </span>
+              </p>
+              <button
+                type="button"
+                onClick={() => setZoomIndex(null)}
+                aria-label="Tutup"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-900 text-white hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="relative flex flex-1 min-h-0 items-center justify-center px-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                key={zoomFile.id}
+                src={thumbUrl(zoomFile.id, 1600)}
+                alt={zoomFile.name}
+                className={`max-h-full max-w-full object-contain rounded-lg ${
+                  isSelected ? "ring-4 ring-amber-400" : ""
+                }`}
+              />
+              {zoomIndex > 0 && (
+                <button
+                  type="button"
+                  onClick={() => step(-1)}
+                  aria-label="Foto sebelumnya"
+                  className={`${navClass} left-2 md:left-4`}
+                >
+                  <ChevronLeft className="h-6 w-6" />
+                </button>
+              )}
+              {zoomIndex < files.length - 1 && (
+                <button
+                  type="button"
+                  onClick={() => step(1)}
+                  aria-label="Foto berikutnya"
+                  className={`${navClass} right-2 md:right-4`}
+                >
+                  <ChevronRight className="h-6 w-6" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-col items-center gap-3 p-4">
+              <p className="text-sm text-zinc-300 truncate max-w-full">
+                {zoomFile.name}
+              </p>
+              <button
+                type="button"
+                onClick={() => toggle(zoomFile.id)}
+                aria-pressed={isSelected}
+                className={`inline-flex items-center justify-center gap-2 rounded-full px-8 py-3 text-sm font-medium transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                  isSelected
+                    ? "bg-amber-400 text-zinc-950 hover:bg-amber-300"
+                    : "border border-zinc-600 text-white hover:bg-zinc-800"
+                }`}
+              >
+                <Check className="h-4 w-4" />
+                {isSelected ? "Dipilih" : "Pilih Foto Ini"}
+              </button>
+            </div>
+
+            {/* Preload neighbours so swiping feels instant */}
+            {[files[zoomIndex - 1], files[zoomIndex + 1]]
+              .filter(Boolean)
+              .map((f) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={`preload-${f.id}`}
+                  src={thumbUrl(f.id, 1600)}
+                  alt=""
+                  className="hidden"
+                />
+              ))}
           </div>
-        </div>
-      )}
+        );
+      })()}
     </>
   );
 }
